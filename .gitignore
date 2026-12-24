@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+
+# Build output
+out/
+dist/
+release/
+*.tsbuildinfo
+
+# Caches and temp
+.vite/
+.cache/
+coverage/
+*.log
+tmp/
+.tmp/
+.DS_Store
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# User data and databases
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+userdata/
+
+# Sample libraries and audio fixtures (never commit audio packs)
+Sample Packs/
+sample-packs/
+fixtures/audio/*.wav
+fixtures/audio/*.mp3
+fixtures/audio/*.flac
+fixtures/audio/*.aiff
+fixtures/audio/*.aif
+fixtures/audio/*.m4a
+fixtures/audio/*.ogg
+fixtures/audio/*.mid
+fixtures/audio/*.midi
+
+# Electron / OS
+Thumbs.db
+out-*/
