@@ -116,7 +116,9 @@ export function DiscoverView(): JSX.Element {
                       <div className="mini-main">
                         <div className="mini-name">{pack.value}</div>
                       </div>
-                      <span className="mono">{pack.count} samples</span>
+                      <span className="mono">
+                        {pack.count} {pack.count === 1 ? 'sample' : 'samples'}
+                      </span>
                       <ArrowRight size={13} className="muted" />
                     </button>
                   ))}

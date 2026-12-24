@@ -263,7 +263,7 @@ export function estimateBpm(mono: Float32Array, sampleRate: number, durationSec:
   const ratio = meanScore > 0 ? bestScore / meanScore : 0
   const z = stdScore > 0 ? (bestScore - meanScore) / stdScore : 0
   const confidence = Math.max(0, Math.min(1, Math.max((ratio - 1.5) / 2.5, z / 6)))
-  if (confidence < 0.12 || !Number.isFinite(bpm)) {
+  if (confidence < 0.18 || !Number.isFinite(bpm)) {
     return { bpm: null, confidence: Number(confidence.toFixed(3)), onsetStrength }
   }
   return { bpm: Math.round(bpm * 10) / 10, confidence: Number(confidence.toFixed(3)), onsetStrength }

@@ -144,6 +144,10 @@ export const useStore = create<SampleFlowStore>()((set, get) => ({
         set({ view: 'library' })
         return
       }
+      const hashView = window.location.hash.replace(/^#/, '') as NavKey
+      if (['discover', 'library', 'stems', 'collections', 'drumlab', 'settings'].includes(hashView)) {
+        set({ view: hashView })
+      }
       await get().refreshAll()
     } catch (error) {
       set({ ready: true })

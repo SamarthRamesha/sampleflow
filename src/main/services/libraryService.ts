@@ -295,7 +295,7 @@ export class LibraryService {
               packName,
               folderPath,
               category
-            })
+            }, stamp)
             this.repo.enqueueJob(id)
             indexed += 1
           } else {

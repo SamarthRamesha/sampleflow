@@ -124,10 +124,11 @@ function createWindow(): void {
     if (process.env.SAMPLEFLOW_DEBUG) console.log('[renderer]', ...args.slice(1))
   })
 
+  const smokeHash = process.env.SAMPLEFLOW_SMOKE_HASH
   if (process.env.ELECTRON_RENDERER_URL) {
     void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
   } else {
-    void mainWindow.loadFile(path.join(import.meta.dirname, '../renderer/index.html'))
+    void mainWindow.loadFile(path.join(import.meta.dirname, '../renderer/index.html'), smokeHash ? { hash: smokeHash } : undefined)
   }
 
   const smokePath = process.env.SAMPLEFLOW_SMOKE_PATH
@@ -137,6 +138,16 @@ function createWindow(): void {
       setTimeout(() => {
         void (async () => {
           try {
+            const smokeJs = process.env.SAMPLEFLOW_SMOKE_JS
+            if (smokeJs) {
+              try {
+                const jsResult = await mainWindow?.webContents.executeJavaScript(smokeJs, true)
+                if (process.env.SAMPLEFLOW_DEBUG) console.log('[smoke] js:', jsResult)
+                await new Promise((resolve) => setTimeout(resolve, 1200))
+              } catch (error) {
+                console.error('[smoke] js failed:', error)
+              }
+            }
             const image = await mainWindow?.webContents.capturePage()
             if (image) {
               fs.writeFileSync(smokePath, image.toPNG())

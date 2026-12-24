@@ -304,7 +304,7 @@ export class LibraryRepository {
     return { id: row.id, mtimeMs: Number(row.mtime_ms), fileSize: Number(row.file_size), status: row.status, audioMissing: Number(row.audio_missing) }
   }
 
-  insertScannedAsset(input: ScannedAssetInput): void {
+  insertScannedAsset(input: ScannedAssetInput, lastSeenAt?: string): void {
     const now = new Date().toISOString()
     this.db
       .prepare(
@@ -328,7 +328,7 @@ export class LibraryRepository {
         input.category ?? null,
         now,
         now,
-        now
+        lastSeenAt ?? now
       )
   }
 

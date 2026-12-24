@@ -654,31 +654,37 @@ button {
   width: 38px;
 }
 .col-wave {
-  width: 104px;
+  width: 78px;
 }
 .col-name {
   width: auto;
-  min-width: 180px;
+  min-width: 190px;
 }
 .col-pack {
-  width: 170px;
+  width: 158px;
 }
 .col-bpm {
-  width: 66px;
+  width: 54px;
   text-align: right;
 }
 .col-key {
-  width: 84px;
+  width: 62px;
 }
 .col-type {
-  width: 104px;
+  width: 82px;
 }
 .col-dur {
-  width: 62px;
+  width: 58px;
   text-align: right;
 }
 .col-len {
-  width: 30px;
+  width: 76px;
+}
+.col-len .badge {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
 }
 .col-grip {
   width: 28px;
@@ -778,7 +784,7 @@ button {
 
 .row-wave {
   display: block;
-  width: 84px;
+  width: 66px;
   height: 22px;
 }
 
@@ -1254,7 +1260,6 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  direction: rtl;
   text-align: left;
 }
 
