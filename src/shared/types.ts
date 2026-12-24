@@ -356,7 +356,11 @@ export interface SampleFlowApi {
     addTag(id: string, tag: string): Promise<string[]>
     removeTag(id: string, tag: string): Promise<string[]>
     getWaveform(id: string): Promise<WaveformData | null>
+    /** True when the original file is still present at its recorded path. */
+    fileAvailable(id: string): Promise<boolean>
     startDrag(request: DragRequest): void
+    /** Main process reports a drag that could not start or skipped missing files. */
+    onDragError(callback: (message: string) => void): () => void
   }
   stems: {
     listGroups(includeRejected?: boolean): Promise<StemGroupView[]>

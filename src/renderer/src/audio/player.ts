@@ -67,7 +67,11 @@ function ensureAudio(): HTMLAudioElement {
   audio.addEventListener('canplay', () => update({ loading: false }))
   audio.addEventListener('error', () => {
     const code = audio?.error?.code
-    update({ playing: false, loading: false, error: code === 4 ? 'This format cannot be previewed here. Dragging to a DAW still works.' : 'Preview failed to load' })
+    update({
+      playing: false,
+      loading: false,
+      error: code === 4 ? 'This format cannot be previewed here. Dragging to a DAW still works.' : 'Preview failed to load. Check that the file still exists.'
+    })
   })
   audio.addEventListener('ended', () => {
     if (snapshot.loop) {
@@ -102,6 +106,21 @@ export function setQueue(ids: string[]): void {
   update({ queue: ids, queueIndex: index })
 }
 
+export const MISSING_FILE_ERROR = 'This sample is no longer at its original path, so it cannot be previewed or dragged. Rescan the library to update it.'
+
+function startWhenAvailable(el: HTMLAudioElement, trackId: string): void {
+  el.src = mediaUrl(trackId)
+  el.currentTime = 0
+  void el
+    .play()
+    .then(() => {
+      onPlayedCallback?.(trackId)
+    })
+    .catch(() => {
+      if (snapshot.assetId === trackId) update({ playing: false, loading: false })
+    })
+}
+
 export function playTrack(track: PlayerTrack, queue?: string[]): void {
   const el = ensureAudio()
   trackCache.set(track.id, track)
@@ -116,15 +135,20 @@ export function playTrack(track: PlayerTrack, queue?: string[]): void {
     queue: nextQueue,
     queueIndex: nextQueue.indexOf(track.id)
   })
-  el.src = mediaUrl(track.id)
-  el.currentTime = 0
-  void el
-    .play()
-    .then(() => {
-      onPlayedCallback?.(track.id)
+  el.pause()
+  // Check the original file first so a missing sample reports a clear reason instead of a codec error.
+  void window.sampleflow.assets
+    .fileAvailable(track.id)
+    .then((available) => {
+      if (snapshot.assetId !== track.id) return
+      if (!available) {
+        update({ playing: false, loading: false, currentTime: 0, error: MISSING_FILE_ERROR })
+        return
+      }
+      startWhenAvailable(el, track.id)
     })
     .catch(() => {
-      update({ playing: false, loading: false })
+      if (snapshot.assetId === track.id) startWhenAvailable(el, track.id)
     })
 }
 

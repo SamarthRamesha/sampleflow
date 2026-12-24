@@ -38,8 +38,16 @@ const api: SampleFlowApi = {
     addTag: (id, tag) => ipcRenderer.invoke('assets:add-tag', id, tag),
     removeTag: (id, tag) => ipcRenderer.invoke('assets:remove-tag', id, tag),
     getWaveform: (id) => ipcRenderer.invoke('assets:get-waveform', id),
+    fileAvailable: (id) => ipcRenderer.invoke('assets:file-available', id),
     startDrag: (request) => {
       ipcRenderer.send('assets:start-drag', request)
+    },
+    onDragError: (callback: (message: string) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, message: string): void => callback(String(message))
+      ipcRenderer.on('assets:drag-error', listener)
+      return () => {
+        ipcRenderer.removeListener('assets:drag-error', listener)
+      }
     }
   },
   stems: {

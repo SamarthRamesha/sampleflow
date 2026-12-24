@@ -20,6 +20,7 @@ import {
   validateSettingsPatch,
   validateSlices
 } from './ipcValidation'
+import { dragErrorMessage, parseMediaRequest, resolveDragPaths } from './mediaAndDrag'
 import type { AudioTools } from './audio/decode'
 import type { AppInfo, IndexProgress } from '@shared/types'
 
@@ -235,16 +236,33 @@ function registerIpc(): void {
   ipcMain.handle('assets:add-tag', (_event, rawId: unknown, rawTag: unknown) => service.repo.addTag(requireAssetId(rawId), requireTag(rawTag)))
   ipcMain.handle('assets:remove-tag', (_event, rawId: unknown, rawTag: unknown) => service.repo.removeTag(requireAssetId(rawId), requireTag(rawTag)))
   ipcMain.handle('assets:get-waveform', (_event, rawId: unknown) => service.repo.getWaveform(requireAssetId(rawId)))
+  ipcMain.handle('assets:file-available', (_event, rawId: unknown) => {
+    const raw = service.repo.getRawAsset(requireAssetId(rawId))
+    if (!raw) return false
+    try {
+      return fs.statSync(raw.absolute_path).isFile()
+    } catch {
+      return false
+    }
+  })
 
   ipcMain.on('assets:start-drag', (event, rawRequest: unknown) => {
     try {
       const request = validateDragRequest(rawRequest)
-      const paths = request.ids
-        .map((id) => service.repo.getRawAsset(id))
-        .filter((raw): raw is NonNullable<typeof raw> => raw !== null && fs.existsSync(raw.absolute_path))
-        .map((raw) => raw.absolute_path)
-      if (paths.length === 0) return
+      const resolved = resolveDragPaths(request.ids, (id) => {
+        const raw = service.repo.getRawAsset(id)
+        return raw ? { id: raw.id, absolutePath: raw.absolute_path } : null
+      })
+      if (resolved.failed) {
+        event.sender.send('assets:drag-error', dragErrorMessage(request.ids.length, resolved.dropped))
+        return
+      }
+      if (resolved.dropped > 0) {
+        event.sender.send('assets:drag-error', dragErrorMessage(request.ids.length, resolved.dropped))
+      }
+      const paths = resolved.paths
       let icon = request.iconDataUrl ? nativeImage.createFromDataURL(request.iconDataUrl) : nativeImage.createEmpty()
+      // macOS drag images are expected to be small; resize is a no-op for tiny icons.
       if (!icon.isEmpty()) icon = icon.resize({ width: 72 })
       if (paths.length === 1) {
         event.sender.startDrag({ file: paths[0]!, icon })
@@ -254,6 +272,11 @@ function registerIpc(): void {
       }
     } catch (error) {
       console.error('[sampleflow] native drag failed:', error)
+      try {
+        event.sender.send('assets:drag-error', error instanceof Error ? error.message : 'Drag failed')
+      } catch {
+        // window is gone
+      }
     }
   })
 
@@ -308,11 +331,9 @@ function registerIpc(): void {
 function registerMediaProtocol(): void {
   protocol.handle('sf-media', async (request) => {
     try {
-      const url = new URL(request.url)
-      if (url.hostname !== 'asset') return new Response('Not found', { status: 404 })
-      const id = decodeURIComponent(url.pathname.replace(/^\//, ''))
-      if (!/^[a-f0-9]{40}$/.test(id)) return new Response('Invalid asset id', { status: 400 })
-      const raw = service.repo.getRawAsset(id)
+      const parsed = parseMediaRequest(request.url)
+      if (!parsed.ok) return new Response(parsed.message, { status: parsed.status })
+      const raw = service.repo.getRawAsset(parsed.assetId)
       if (!raw || !fs.existsSync(raw.absolute_path)) return new Response('Sample file not found', { status: 404 })
       return await net.fetch(pathToFileURL(raw.absolute_path).toString(), { headers: request.headers })
     } catch (error) {

@@ -66,6 +66,12 @@ export default function App(): JSX.Element {
   }, [])
 
   useEffect(() => {
+    return sf.assets.onDragError((message) => {
+      useStore.getState().toast(message, 'error')
+    })
+  }, [])
+
+  useEffect(() => {
     setOnPlayed((assetId) => {
       void sf.assets.recordPlay(assetId).catch(() => undefined)
     })
