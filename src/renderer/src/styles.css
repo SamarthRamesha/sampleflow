@@ -661,7 +661,7 @@ button {
   min-width: 190px;
 }
 .col-pack {
-  width: 158px;
+  width: 196px;
 }
 .col-bpm {
   width: 54px;
@@ -712,8 +712,9 @@ button {
   font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex: none;
-  max-width: 45%;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .play-dot {

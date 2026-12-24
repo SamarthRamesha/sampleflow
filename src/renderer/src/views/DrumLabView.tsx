@@ -162,7 +162,7 @@ export function DrumLabView(): JSX.Element {
         <div className="lab-picker">
           <div className="field" style={{ flex: 1, maxWidth: 340 }}>
             <Search size={13} className="muted" />
-            <input placeholder="Find a loop by name, pack or tag…" value={text} onChange={(e) => setText(e.target.value)} style={{ width: '100%', fontSize: 12.5 }} />
+            <input placeholder="Search loops by name or pack…" value={text} onChange={(e) => setText(e.target.value)} style={{ width: '100%', fontSize: 12.5 }} />
           </div>
           <div className="field">
             <label>Loop</label>
