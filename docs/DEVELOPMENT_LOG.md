@@ -57,6 +57,7 @@ Session: 2026-12-24 (autonomous sprint). Environment: macOS, Apple Silicon M3, N
 - **16:19–16:22** — **Playback and drag verification.** Extracted `parseMediaRequest` / `resolveDragPaths` into `src/main/mediaAndDrag.ts` with 9 unit tests. Added `assets:file-available` check and `assets:drag-error` channel + toast. Electron smoke with generated fixtures: playback advanced 0.47s → 1.79s, Space paused at 1.80s, missing file shows a clear player message, missing drag shows a toast. Commit `bdad834`.
 - **16:23–16:25** — **UI review on the real-library catalogue** (temp DB copy): Onboarding, Discover, Library, Stems, Collections, Drum Lab, Settings screenshots. Fixed truncated pack names and a clipped Drum Lab placeholder. Commit `d2f70a2`.
 - **16:24–16:30** — **Packaging.** `npm run dist:mac` exited 0 and produced `release/SAMPLEFLOW-0.1.0-arm64.dmg` (124,939,778 bytes; SHA-256 `bedbb944c3ea521bf57713b03964981a8f4dfa2ab8fa4b368433e56bb69c6e05`) and `release/SAMPLEFLOW-0.1.0-arm64-mac.zip` (121,352,664 bytes; SHA-256 `7a08cf14296c029ba0cd95a8a71ae4b54cc5526d2b4e9fc532707c690d1088f3`). `unzip -t` reported no errors; `hdiutil imageinfo` read the DMG (CRC32). `codesign -dv`: ad-hoc signature, no Team Identifier, default Electron icon. The freshly built `release/mac-arm64/SAMPLEFLOW.app` launched with a temp library and rendered the Library (screenshot reviewed). Install from the mounted DMG was not tested. Added `.github/workflows/release.yml` (manual unsigned build matrix; **not run in GitHub Actions yet**).
+- **16:27–16:30** — Interactive check on the real-library catalogue: row click opens the details panel with waveform, analysis (confidence), file facts and tags; search "snare" returned 144 assets; ⌘-click multi-select and Shift range-select work. Found that secondary selected rows were not highlighted (class used only the primary selection) → fixed in `LibraryView.tsx`; verified 2 highlighted rows in Electron. Commit `fix(ui): highlight every selected row`.
 - **16:30–16:40** — Final checks, documentation and push.
 
 ## Sprint 2 verification record
@@ -64,6 +65,7 @@ Session: 2026-12-24 (autonomous sprint). Environment: macOS, Apple Silicon M3, N
 | Check | Result |
 | --- | --- |
 | `npx vitest run` | 78 passed / 78 (7 files; adds duplicates + media/drag suites) |
+| Real-catalogue UI interaction (temp DB copy) | Row click → details panel (waveform, analysis, file facts, tags); search "snare" → 144 results; ⌘-click and Shift-click selection highlight 2 rows; header hint shows selection count |
 | `npm run typecheck`, `npm run build` | Pass |
 | Real-library ingestion (temp DB, read-only source) | 1,980/1,980 assets, 0 errors, 120.9 s, peak RSS 232 MB |
 | Playback protocol + time advance (Electron, generated WAV) | Time advanced 0.47s → 1.79s; pause holds; missing file message shown. **Not verified by ear** |

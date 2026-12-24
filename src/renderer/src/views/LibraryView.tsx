@@ -307,7 +307,7 @@ export function LibraryView(): JSX.Element {
             </thead>
             <tbody>
               {items.map((asset) => {
-                const isSelected = selectedId === asset.id
+                const isSelected = selectedIds.includes(asset.id)
                 const queue = items
                 return (
                   <tr
