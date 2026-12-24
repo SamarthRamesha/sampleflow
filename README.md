@@ -6,7 +6,7 @@ SAMPLEFLOW is a local-first sample library and production workflow app for music
 
 No cloud account. No telemetry. No external AI API. Your files stay where they are.
 
-> **Status: early development (v0.1.0).** SAMPLEFLOW is a working vertical slice, not a finished commercial release. See [Implemented](#implemented) and [Not yet implemented](#not-yet-implemented-planned) below. An unpacked macOS `.app` builds locally; installers are not signed, notarised or published yet.
+> **Status: early development (v0.1.0).** SAMPLEFLOW is a working vertical slice, not a finished commercial release. See [Implemented](#implemented) and [Not yet implemented](#not-yet-implemented-planned) below. Unsigned macOS DMG/ZIP builds are produced locally; installers are not signed, notarised or published yet.
 
 ---
 
@@ -80,7 +80,8 @@ Other scripts:
 | `npm run typecheck` | Strict TypeScript checks for main/preload/tests and renderer |
 | `npm test` | Vitest suite (unit + integration with generated WAV fixtures) |
 | `npm run package:dir` | Build an unpacked app with electron-builder into `release/` |
-| `npm run dist:mac` | Build macOS distributables with electron-builder |
+| `npm run dist:mac` | Build macOS DMG + ZIP with electron-builder (unsigned) |
+| `npm run dist:win` / `dist:linux` | Build Windows NSIS / Linux AppImage targets (configured, untested) |
 
 When SAMPLEFLOW opens for the first time, choose your sample folder (or start empty and add folders later with ⌘O).
 
@@ -127,13 +128,17 @@ docs/              architecture, roadmap, development log, storage, analysis, DA
 - [Storage model](docs/STORAGE_MODEL.md)
 - [Audio analysis](docs/AUDIO_ANALYSIS.md)
 - [DAW integration](docs/DAW_INTEGRATION.md)
+- [Real-library benchmark](docs/benchmarks/LOCAL_LIBRARY_BENCHMARK.md)
+- [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security](SECURITY.md)
 - [Changelog](CHANGELOG.md)
 
 ## Packaging
 
-`npm run package:dir` builds an unpacked asar app with electron-builder at `release/mac-arm64/SAMPLEFLOW.app` (verified: the packaged app launches, loads the catalogue and renders the Library). It uses the default Electron icon and is **not code-signed or notarised**. Signed `.dmg`/`.zip` installers (`npm run dist:mac`) have **not** been produced or verified yet, so there are no downloadable installers on the releases page.
+`npm run dist:mac` builds `release/SAMPLEFLOW-0.1.0-arm64.dmg` (~125 MB) and `release/SAMPLEFLOW-0.1.0-arm64-mac.zip` (~121 MB) locally on Apple Silicon. The packaged app launches, loads a catalogue and renders the Library. The build uses the default Electron icon, is **ad-hoc signed only** (no Developer ID, no notarisation, no Team Identifier) and was **not** installed from the mounted DMG. macOS may show a Gatekeeper warning on other machines. No installers are published on the releases page yet.
+
+`.github/workflows/release.yml` is a manual, unsigned build matrix (macOS arm64/x64, Windows x64, Linux x64). It has **not been run in GitHub Actions yet**, so only macOS arm64 has actually been built.
 
 ## Licence
 

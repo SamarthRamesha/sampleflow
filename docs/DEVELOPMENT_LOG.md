@@ -27,7 +27,7 @@ Session: 2026-12-24 (autonomous sprint). Environment: macOS, Apple Silicon M3, N
 | --- | --- |
 | `npx tsc --noEmit -p tsconfig.node.json` | Pass (0 errors) |
 | `npx tsc --noEmit -p tsconfig.web.json` | Pass (0 errors) |
-| `npx vitest run` | 65 passed / 65 |
+| `npx vitest run` | 65 passed / 65 in sprint 1; 78/78 after sprint 2 |
 | `npx electron-vite build` | Pass (main 148 kB, preload 3.2 kB mjs, renderer 756 kB js + 30 kB css) |
 | Electron smoke: onboarding screen | Screenshot reviewed — renders, suggestion card present |
 | Electron smoke: Discover with seeded library | Screenshot reviewed — stats, categories, packs, stem group, recents populated via IPC/DB |
@@ -35,7 +35,9 @@ Session: 2026-12-24 (autonomous sprint). Environment: macOS, Apple Silicon M3, N
 | Native drag into Logic Pro | **Not verified** — built, manual test required (see DAW_INTEGRATION.md) |
 | Audio playback through speakers | **Not verified by ear** — engine wired to `sf-media://`, error surfaces in player; manual check needed |
 | Packaging (`npm run package:dir`) | Pass — `release/mac-arm64/SAMPLEFLOW.app` (300 MB, asar, unsigned, default icon); packaged binary smoke-launched with the seeded library and rendered the Library view (screenshot reviewed) |
-| Signed DMG/ZIP installers (`npm run dist:mac`) | Not produced / not verified |
+| DMG/ZIP (`npm run dist:mac`, sprint 2) | Produced — DMG 124.9 MB + ZIP 121.4 MB, ad-hoc signed, not notarised; ZIP integrity OK; packaged `.app` launched with a temp library (sprint 2) |
+| Install from mounted DMG / Gatekeeper on a clean Mac | Not tested |
+| Windows / Linux / macOS Intel builds | Not built; workflow configured only (`release.yml`, never run) |
 
 ## Bugs found and fixed during the session
 
@@ -46,6 +48,28 @@ Session: 2026-12-24 (autonomous sprint). Environment: macOS, Apple Silicon M3, N
 5. Newly scanned assets flagged `audio_missing` (smoke test finding) → scan stamp now recorded at insert.
 6. Table layout truncation and category badge clipping (screenshot review).
 7. BPM false positives on sustained tones → minimum BPM confidence raised from 0.12 to 0.18.
+
+## Sprint 2 (second autonomous session, ~16:12–16:50)
+
+- **16:12** — Baseline re-checked: branch `main`, clean tree, 65/65 tests, typecheck and build pass. Real folder `~/Desktop/Sample Packs` present and readable.
+- **16:12–16:16** — **Duplicate detection correction.** `quickContentHash` (size + head/tail 256 KB) was treated as an exact content hash. Replaced by two stages: `assets.fingerprint` (sampled SHA-256 candidate filter) and `assets.content_hash` (streaming full-file SHA-256, only for assets sharing a fingerprint, run after the queue drains and before the stem pass). Matcher: exact duplicate requires equal full hashes (confidence 1, `verified: true`); shared fingerprint without hashes is a probable duplicate (0.7, `verified: false`); equal fingerprints with different hashes are not linked. Migration v2 moves legacy values. New `tests/duplicates.test.ts` (6 tests). Commit `e84352d`.
+- **16:17–16:22** — **Real-library benchmark** via new `scripts/benchmark-library.ts` (read-only; temp catalogue deleted afterwards). Inventory: 1,991 files, 256 folders, 9.04 GiB; 1,980 supported (1,688 wav, 169 mp3, 123 mid); 11 `.fxp` unsupported; 131 hidden/AppleDouble ignored. Full ingestion: 120.9 s, 1,980/1,980 ready, 0 errors, 16.4 assets/s, 61 ms/asset, 1,857 analysis rows, 119 stem groups, 801 relationships, 2 fingerprint candidates fully hashed and both different (0 false duplicates), peak RSS 232 MB, DB 5.9 MB, event-loop max lag 195 ms (Bun indicator). Report: `docs/benchmarks/LOCAL_LIBRARY_BENCHMARK.md`.
+- **16:19–16:22** — **Playback and drag verification.** Extracted `parseMediaRequest` / `resolveDragPaths` into `src/main/mediaAndDrag.ts` with 9 unit tests. Added `assets:file-available` check and `assets:drag-error` channel + toast. Electron smoke with generated fixtures: playback advanced 0.47s → 1.79s, Space paused at 1.80s, missing file shows a clear player message, missing drag shows a toast. Commit `bdad834`.
+- **16:23–16:25** — **UI review on the real-library catalogue** (temp DB copy): Onboarding, Discover, Library, Stems, Collections, Drum Lab, Settings screenshots. Fixed truncated pack names and a clipped Drum Lab placeholder. Commit `d2f70a2`.
+- **16:24–16:30** — **Packaging.** `npm run dist:mac` exited 0 and produced `release/SAMPLEFLOW-0.1.0-arm64.dmg` (124,939,778 bytes; SHA-256 `bedbb944c3ea521bf57713b03964981a8f4dfa2ab8fa4b368433e56bb69c6e05`) and `release/SAMPLEFLOW-0.1.0-arm64-mac.zip` (121,352,664 bytes; SHA-256 `7a08cf14296c029ba0cd95a8a71ae4b54cc5526d2b4e9fc532707c690d1088f3`). `unzip -t` reported no errors; `hdiutil imageinfo` read the DMG (CRC32). `codesign -dv`: ad-hoc signature, no Team Identifier, default Electron icon. The freshly built `release/mac-arm64/SAMPLEFLOW.app` launched with a temp library and rendered the Library (screenshot reviewed). Install from the mounted DMG was not tested. Added `.github/workflows/release.yml` (manual unsigned build matrix; **not run in GitHub Actions yet**).
+- **16:30–16:40** — Final checks, documentation and push.
+
+## Sprint 2 verification record
+
+| Check | Result |
+| --- | --- |
+| `npx vitest run` | 78 passed / 78 (7 files; adds duplicates + media/drag suites) |
+| `npm run typecheck`, `npm run build` | Pass |
+| Real-library ingestion (temp DB, read-only source) | 1,980/1,980 assets, 0 errors, 120.9 s, peak RSS 232 MB |
+| Playback protocol + time advance (Electron, generated WAV) | Time advanced 0.47s → 1.79s; pause holds; missing file message shown. **Not verified by ear** |
+| Native drag path resolution + missing-file toast (Electron) | Verified; Logic Pro drop **not verified** |
+| Packaged `.app` from DMG build | Launched with temp library, Library rendered |
+| DMG/ZIP | Produced locally, unsigned/not notarised; notarisation and install-from-DMG not verified |
 
 ## Known gaps / notes
 
