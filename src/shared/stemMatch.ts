@@ -25,7 +25,10 @@ export interface StemAssetInput {
   bpm: number | null
   sampleRate: number | null
   channels: number | null
+  /** Verified full-file SHA-256, when stage-2 duplicate verification has run. */
   contentHash: string | null
+  /** Cheap sampled fingerprint (size + head + tail). Candidate filter only. */
+  fingerprint?: string | null
   fileSize: number | null
   category?: string | null
   instrument?: string | null
@@ -566,6 +569,7 @@ export function matchStems(assets: StemAssetInput[], options: MatchOptions = {})
   }
 
   // --- Pass 3: duplicates --------------------------------------------------
+  // Exact duplicates require a verified full-file SHA-256 match (stage 2).
   const maxDup = options.maxDuplicateGroup ?? 12
   const hashGroups = new Map<string, StemAssetInput[]>()
   for (const asset of assets) {
@@ -581,16 +585,47 @@ export function matchStems(assets: StemAssetInput[], options: MatchOptions = {})
       for (let j = i + 1; j < limited.length; j += 1) {
         addRelationship(limited[i]!.id, limited[j]!.id, 'duplicate', 1, {
           strategy: 'content_hash',
+          verified: true,
+          algorithm: 'sha256-full-file',
           hash: limited[i]!.contentHash
         })
       }
     }
   }
 
-  // Name + duration + size duplicate detection for files without hashes.
+  // Stage-1 fingerprint matches that were NOT verified by full hashes are probable
+  // duplicates only. If both full hashes exist and differ, the files are different.
+  const fingerprintGroups = new Map<string, StemAssetInput[]>()
+  for (const asset of assets) {
+    if (!asset.fingerprint) continue
+    const list = fingerprintGroups.get(asset.fingerprint) ?? []
+    list.push(asset)
+    fingerprintGroups.set(asset.fingerprint, list)
+  }
+  for (const [, list] of fingerprintGroups) {
+    if (list.length < 2) continue
+    const limited = list.slice(0, maxDup)
+    for (let i = 0; i < limited.length; i += 1) {
+      for (let j = i + 1; j < limited.length; j += 1) {
+        const a = limited[i]!
+        const b = limited[j]!
+        if (a.contentHash && b.contentHash) {
+          // Both files were fully hashed: equal pairs were added above, different ones are not duplicates.
+          continue
+        }
+        addRelationship(a.id, b.id, 'duplicate', 0.7, {
+          strategy: 'sampled_fingerprint',
+          verified: false,
+          note: 'Same size and same head/tail samples. Full-file hashes were not compared.'
+        })
+      }
+    }
+  }
+
+  // Name + duration + size duplicate detection for files without hashes or fingerprints.
   const sigGroups = new Map<string, StemAssetInput[]>()
   for (const asset of assets) {
-    if (asset.contentHash) continue
+    if (asset.contentHash || asset.fingerprint) continue
     const nameNorm = normalizeText(stripExtension(asset.filename))
     if (!nameNorm) continue
     const scope = asset.packName.toLowerCase() || '_root'

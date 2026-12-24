@@ -53,9 +53,15 @@ export function stableAssetId(rootId: number, relativePath: string): string {
   return createHash('sha1').update(`${rootId}:${relativePath}`).digest('hex')
 }
 
-export async function quickContentHash(filePath: string, fileSize: number): Promise<string> {
-  const hash = createHash('sha1')
-  hash.update(String(fileSize))
+/**
+ * Stage 1 duplicate candidate fingerprint: file size plus the first and last 256 KB,
+ * hashed with SHA-256. It is ONLY a cheap candidate filter. Two files with the same
+ * fingerprint are not proven identical until `fullContentHash` (stage 2, streaming
+ * full-file SHA-256) matches.
+ */
+export async function sampledFingerprint(filePath: string, fileSize: number): Promise<string> {
+  const hash = createHash('sha256')
+  hash.update(`size:${fileSize};`)
   const fd = fs.openSync(filePath, 'r')
   try {
     const window = 256 * 1024
@@ -72,6 +78,17 @@ export async function quickContentHash(filePath: string, fileSize: number): Prom
     fs.closeSync(fd)
   }
   return hash.digest('hex')
+}
+
+/** Stage 2: streaming full-file SHA-256. Never loads the whole file into memory. */
+export function fullContentHash(filePath: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const hash = createHash('sha256')
+    const stream = fs.createReadStream(filePath, { highWaterMark: 1024 * 1024 })
+    stream.on('data', (chunk) => hash.update(chunk))
+    stream.on('error', (error) => reject(error))
+    stream.on('end', () => resolve(hash.digest('hex')))
+  })
 }
 
 function errorMessage(error: unknown): string {
@@ -436,7 +453,14 @@ export class LibraryService {
       return
     }
     if (raw.format === 'midi') {
-      this.repo.updateAssetFields(assetId, { file_size: stat.size, mtime_ms: stat.mtimeMs, content_hash: await quickContentHash(raw.absolute_path, stat.size), status: 'ready', error_message: null })
+      this.repo.updateAssetFields(assetId, {
+        file_size: stat.size,
+        mtime_ms: stat.mtimeMs,
+        fingerprint: await sampledFingerprint(raw.absolute_path, stat.size),
+        content_hash: null,
+        status: 'ready',
+        error_message: null
+      })
       return
     }
 
@@ -445,11 +469,13 @@ export class LibraryService {
       tools: this.tools,
       maxAnalysisSeconds: 90
     })
-    const contentHash = await quickContentHash(raw.absolute_path, stat.size)
+    const fingerprint = await sampledFingerprint(raw.absolute_path, stat.size)
     this.repo.updateAssetFields(assetId, {
       file_size: stat.size,
       mtime_ms: stat.mtimeMs,
-      content_hash: contentHash,
+      fingerprint,
+      // A verified full-file hash is only stored after stage 2 compares candidates.
+      content_hash: null,
       duration_sec: decoded.durationSec,
       sample_rate: decoded.sampleRate,
       channels: decoded.channels,
@@ -502,13 +528,36 @@ export class LibraryService {
     if (!this.stemsDirty || this.scanning) return
     if (this.repo.getQueuedJobs(1).length > 0) return
     this.stemsDirty = false
-    this.operation = 'Finding stem relationships'
-    this.emitProgress(true)
     try {
+      await this.verifyDuplicateCandidates()
+      this.operation = 'Finding stem relationships'
+      this.emitProgress(true)
       this.rebuildStems()
     } catch (error) {
       console.error('[sampleflow] stem pass failed:', errorMessage(error))
     }
+  }
+
+  /**
+   * Stage 2 duplicate verification: only assets sharing a stage-1 fingerprint get a
+   * full streaming SHA-256. Unique files are never fully hashed.
+   */
+  async verifyDuplicateCandidates(): Promise<number> {
+    const candidates = this.repo.getAssetsNeedingHashVerification()
+    let verified = 0
+    for (const candidate of candidates) {
+      await this.waitIfPaused()
+      try {
+        const hash = await fullContentHash(candidate.absolutePath)
+        this.repo.updateAssetFields(candidate.id, { content_hash: hash })
+        verified += 1
+      } catch (error) {
+        // File may have moved between the scan and verification; keep the fingerprint only.
+        console.error('[sampleflow] duplicate verification skipped:', errorMessage(error))
+      }
+      if (verified % 10 === 0) await new Promise<void>((resolve) => setImmediate(resolve))
+    }
+    return verified
   }
 
   // -------------------------------------------------------------------------

@@ -225,6 +225,18 @@ CREATE VIRTUAL TABLE assets_fts USING fts5(
   tokenize = 'unicode61 remove_diacritics 2'
 );
 `
+  },
+  {
+    version: 2,
+    name: 'separate sampled fingerprint from verified full content hash',
+    sql: `
+-- v1 stored a sampled fingerprint (size + head + tail) in content_hash and treated it as a
+-- content hash. Move those values to fingerprint and clear content_hash: content_hash now
+-- only ever holds a verified full-file SHA-256.
+ALTER TABLE assets ADD COLUMN fingerprint TEXT;
+CREATE INDEX idx_assets_fingerprint ON assets(fingerprint);
+UPDATE assets SET fingerprint = content_hash, content_hash = NULL;
+`
   }
 ]
 

@@ -15,7 +15,12 @@
 
 `asset.id = sha1("<rootId>:<relativePath>")` — 40 lowercase hex chars. It is stable across restarts and rescans as long as the file stays at the same relative path under the same root. Renames create a new asset and the old one is flagged `audio_missing` (kept for history until the root is removed).
 
-Content hash: quick SHA-1 over file size + first 256 KB + last 256 KB, used for duplicate detection without reading whole files.
+Two-stage duplicate detection (migration v2):
+
+- **Stage 1 — sampled fingerprint** (`assets.fingerprint`): SHA-256 over file size + first 256 KB + last 256 KB. It is a cheap candidate filter only, computed for every asset during analysis. It is never treated as proof that two files are identical.
+- **Stage 2 — verified content hash** (`assets.content_hash`): streaming full-file SHA-256, computed only for assets that share a fingerprint with at least one other asset. It runs after the analysis queue drains, before stem/relationship inference. Unique files are never fully hashed.
+- Exact duplicates (confidence 1, evidence `strategy: content_hash`, `verified: true`, `algorithm: sha256-full-file`) require matching full hashes. A shared fingerprint without matching full hashes gives only a probable duplicate (confidence 0.7, evidence `strategy: sampled_fingerprint`, `verified: false`). If both full hashes exist and differ, the pair is not linked as a duplicate.
+- Migration v2 moves legacy sampled values from `content_hash` to `fingerprint` and clears `content_hash` so older databases cannot present unverified fingerprints as exact hashes.
 
 ## Schema (migration v1)
 
@@ -23,7 +28,7 @@ Content hash: quick SHA-1 over file size + first 256 KB + last 256 KB, used for 
 | --- | --- | --- |
 | `schema_migrations` | Applied migration versions | version, name, applied_at |
 | `library_roots` | Approved folders | path UNIQUE, label, added_at, last_scan_at, scan_status, error |
-| `assets` | One row per audio file | id PK, root_id FK, filename, normalized_name, absolute_path, relative_path, extension, format, file_size, mtime_ms, content_hash, duration_sec, sample_rate, channels, bit_depth, bitrate_kbps, pack_name, folder_path, category, status, error_message, imported_at, updated_at, audio_missing, favourite, rating, play_count, last_played_at, has_stems, analysed, last_seen_at; UNIQUE(root_id, relative_path) |
+| `assets` | One row per audio file | id PK, root_id FK, filename, normalized_name, absolute_path, relative_path, extension, format, file_size, mtime_ms, fingerprint, content_hash, duration_sec, sample_rate, channels, bit_depth, bitrate_kbps, pack_name, folder_path, category, status, error_message, imported_at, updated_at, audio_missing, favourite, rating, play_count, last_played_at, has_stems, analysed, last_seen_at; UNIQUE(root_id, relative_path) |
 | `audio_analysis` | Local heuristics per asset | asset_id PK/FK, bpm, bpm_confidence, estimated_key, key_confidence, instrument, instrument_confidence, sample_type, root_note, duration_sec, loudness_lufs, peak_db, spectral_centroid/rolloff/flatness, zero_crossing_rate, stereo_width, is_loop, transient_count, onset_strength, analysis_version, analyzed_at |
 | `waveforms` | Cached peak data | asset_id PK/FK, version, points, peaks BLOB (Uint8), rms BLOB, generated_at |
 | `tags`, `asset_tags` | User tags | name UNIQUE |

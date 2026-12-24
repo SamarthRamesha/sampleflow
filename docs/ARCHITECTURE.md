@@ -59,7 +59,8 @@ Renderer ── ipcRenderer.send('assets:start-drag') ──► webContents.star
    - changed files or previously failed/missing files reset status, clear analysis/waveform rows and requeue.
 3. After the walk, files not seen in this scan are flagged `audio_missing = 1` (never deleted).
 4. The worker loop drains `analysis_jobs` sequentially, yielding to the event loop between files:
-   - decode → peaks/RMS saved to `waveforms`, metadata updated (duration, rate, channels, bit depth, quick content hash);
+       - decode → peaks/RMS saved to `waveforms`, metadata updated (duration, rate, channels, bit depth, stage-1 sampled fingerprint);
+    - after the queue drains: stage-2 duplicate verification (streaming full-file SHA-256 only for assets that share a fingerprint) → then stem/relationship rebuild;
    - `analyzePcm` → `audio_analysis` row, `analysed = 1`;
    - errors set `status = 'error'` with a message and the queue continues.
 5. When the scan and queue are idle, the stem pass runs: `matchStems(all assets)` → `replaceStemProposals` → `has_stems` recomputed. User decisions are respected.

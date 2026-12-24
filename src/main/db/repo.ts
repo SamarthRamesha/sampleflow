@@ -141,7 +141,7 @@ LEFT JOIN waveforms w ON w.asset_id = a.id
 const ALLOWED_ASSET_COLUMNS = new Set([
   'filename', 'normalized_name', 'absolute_path', 'relative_path', 'file_size', 'mtime_ms', 'content_hash',
   'duration_sec', 'sample_rate', 'channels', 'bit_depth', 'bitrate_kbps', 'pack_name', 'folder_path', 'category',
-  'status', 'error_message', 'updated_at', 'audio_missing', 'last_seen_at', 'analysed', 'has_stems'
+  'status', 'error_message', 'updated_at', 'audio_missing', 'last_seen_at', 'analysed', 'has_stems', 'fingerprint'
 ])
 
 function num(value: unknown): number | null {
@@ -1263,6 +1263,22 @@ export class LibraryRepository {
     this.db.prepare(`UPDATE import_jobs SET status = 'paused' WHERE status = 'running'`).run()
   }
 
+  /**
+   * Assets that share a stage-1 fingerprint with another asset but do not yet have a
+   * verified full-file hash. Only these files are fully hashed in stage 2.
+   */
+  getAssetsNeedingHashVerification(): { id: string; absolutePath: string }[] {
+    const rows = this.db
+      .prepare(
+        `SELECT a.id, a.absolute_path AS absolutePath FROM assets a
+         WHERE a.fingerprint IS NOT NULL AND a.content_hash IS NULL AND a.audio_missing = 0
+           AND EXISTS (SELECT 1 FROM assets b WHERE b.fingerprint = a.fingerprint AND b.id != a.id)
+         ORDER BY a.id`
+      )
+      .all() as { id: string; absolutePath: string }[]
+    return rows.map((r) => ({ id: String(r.id), absolutePath: String(r.absolutePath) }))
+  }
+
   listAllAssetsForStems(rootId?: number | null): {
     id: string
     filename: string
@@ -1273,12 +1289,14 @@ export class LibraryRepository {
     sampleRate: number | null
     channels: number | null
     contentHash: string | null
+    fingerprint: string | null
     fileSize: number | null
     category: string | null
     instrument: string | null
   }[] {
     const sql = `SELECT a.id, a.filename, a.folder_path AS folderPath, COALESCE(a.pack_name, '') AS packName, a.duration_sec AS durationSec,
-        aa.bpm AS bpm, a.sample_rate AS sampleRate, a.channels AS channels, a.content_hash AS contentHash, a.file_size AS fileSize,
+        aa.bpm AS bpm, a.sample_rate AS sampleRate, a.channels AS channels, a.content_hash AS contentHash,
+        a.fingerprint AS fingerprint, a.file_size AS fileSize,
         a.category AS category, aa.instrument AS instrument
       FROM assets a LEFT JOIN audio_analysis aa ON aa.asset_id = a.id
       ${rootId !== undefined && rootId !== null ? 'WHERE a.root_id = ?' : ''}
@@ -1294,6 +1312,7 @@ export class LibraryRepository {
       sampleRate: num(r.sampleRate),
       channels: num(r.channels),
       contentHash: (r.contentHash as string | null) ?? null,
+      fingerprint: (r.fingerprint as string | null) ?? null,
       fileSize: num(r.fileSize),
       category: (r.category as string | null) ?? null,
       instrument: (r.instrument as string | null) ?? null
